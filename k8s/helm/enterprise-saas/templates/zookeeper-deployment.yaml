@@ -1,0 +1,102 @@
+{{- if .Values.kafka.enabled }}
+# =============================================================
+# Zookeeper Deployment
+# =============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-zookeeper
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: zookeeper
+    component: kafka-infrastructure
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zookeeper
+      {{- include "enterprise-saas.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: zookeeper
+        component: kafka-infrastructure
+        {{- include "enterprise-saas.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: zookeeper
+          image: "{{ .Values.kafka.zookeeper.image.repository }}:{{ .Values.kafka.zookeeper.image.tag }}"
+          imagePullPolicy: {{ .Values.kafka.zookeeper.image.pullPolicy }}
+          ports:
+            - containerPort: 2181
+              name: client
+              protocol: TCP
+            - containerPort: 2888
+              name: follower
+              protocol: TCP
+            - containerPort: 3888
+              name: election
+              protocol: TCP
+          env:
+            - name: ZOOKEEPER_CLIENT_PORT
+              value: "2181"
+            - name: ZOOKEEPER_TICK_TIME
+              value: "2000"
+            - name: ZOOKEEPER_SYNC_LIMIT
+              value: "2"
+          resources:
+            {{- toYaml .Values.kafka.zookeeper.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo ruok | nc localhost 2181 | grep imok"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo ruok | nc localhost 2181 | grep imok"
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: zookeeper-data
+              mountPath: /var/lib/zookeeper/data
+            - name: zookeeper-log
+              mountPath: /var/lib/zookeeper/log
+      volumes:
+        - name: zookeeper-data
+          emptyDir: {}
+        - name: zookeeper-log
+          emptyDir: {}
+---
+# =============================================================
+# Zookeeper Service
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-zookeeper
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: zookeeper
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+spec:
+  ports:
+    - port: 2181
+      name: client
+      targetPort: 2181
+      protocol: TCP
+  selector:
+    app: zookeeper
+    {{- include "enterprise-saas.selectorLabels" . | nindent 4 }}
+  type: ClusterIP
+{{- end }}

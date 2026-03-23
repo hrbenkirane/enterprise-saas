@@ -1,0 +1,179 @@
+{{- if .Values.kafka.enabled }}
+# =============================================================
+# Kafka StatefulSet
+# =============================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-kafka
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kafka
+    component: kafka-infrastructure
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "enterprise-saas.fullname" . }}-kafka-headless
+  replicas: {{ .Values.kafka.replicas }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: kafka
+      {{- include "enterprise-saas.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app: kafka
+        component: kafka-infrastructure
+        {{- include "enterprise-saas.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: kafka
+          image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
+          imagePullPolicy: {{ .Values.kafka.image.pullPolicy }}
+          ports:
+            - containerPort: 9092
+              name: broker
+              protocol: TCP
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: KAFKA_BROKER_ID
+              value: "1"
+            - name: KAFKA_ZOOKEEPER_CONNECT
+              value: "{{ include "enterprise-saas.fullname" . }}-zookeeper:2181"
+            - name: KAFKA_LISTENERS
+              value: "PLAINTEXT://0.0.0.0:9092"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://$(POD_NAME).{{ include "enterprise-saas.fullname" . }}-kafka-headless:9092"
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "PLAINTEXT:PLAINTEXT"
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: "PLAINTEXT"
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "{{ .Values.kafka.replicas }}"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "{{ .Values.kafka.autoCreateTopics }}"
+            - name: KAFKA_LOG_RETENTION_HOURS
+              value: "{{ .Values.kafka.logRetentionHours }}"
+            - name: KAFKA_LOG_SEGMENT_BYTES
+              value: "1073741824"
+            - name: KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS
+              value: "300000"
+            - name: KAFKA_NUM_PARTITIONS
+              value: "{{ .Values.kafka.defaultPartitions }}"
+          resources:
+            {{- toYaml .Values.kafka.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "kafka-broker-api-versions --bootstrap-server localhost:9092"
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "kafka-broker-api-versions --bootstrap-server localhost:9092"
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: kafka-data
+              mountPath: /var/lib/kafka/data
+  volumeClaimTemplates:
+    - metadata:
+        name: kafka-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.kafka.storage.storageClass }}
+        storageClassName: {{ .Values.kafka.storage.storageClass }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.kafka.storage.size }}
+---
+# =============================================================
+# Kafka Topics ConfigMap
+# =============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-kafka-topics
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+data:
+  create-topics.sh: |
+    #!/bin/bash
+    set -e
+    BOOTSTRAP="{{ include "enterprise-saas.fullname" . }}-kafka-headless:9092"
+    echo "Waiting for Kafka to be ready..."
+    until kafka-broker-api-versions --bootstrap-server "${BOOTSTRAP}" 2>/dev/null; do
+      echo "Kafka not ready, retrying in 5s..."
+      sleep 5
+    done
+    echo "Creating Kafka topics..."
+    {{- range .Values.kafka.topics }}
+    kafka-topics --bootstrap-server "${BOOTSTRAP}" \
+      --create --if-not-exists \
+      --topic {{ .name }} \
+      --partitions {{ .partitions }} \
+      --replication-factor {{ .replicationFactor }}
+    {{- end }}
+    echo "Topic creation complete."
+    kafka-topics --bootstrap-server "${BOOTSTRAP}" --list
+---
+# =============================================================
+# Kafka Topic Init Job
+# =============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-kafka-init
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: kafka-init
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: kafka-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-init
+          image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
+          command: ["/bin/bash", "/scripts/create-topics.sh"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: topic-scripts
+              mountPath: /scripts
+      volumes:
+        - name: topic-scripts
+          configMap:
+            name: {{ include "enterprise-saas.fullname" . }}-kafka-topics
+            defaultMode: 0755
+{{- end }}

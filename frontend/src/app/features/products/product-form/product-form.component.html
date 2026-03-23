@@ -1,0 +1,87 @@
+<h2 mat-dialog-title>{{ isEditMode() ? 'Edit Product' : 'Create Product' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="productForm" class="product-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Product Name</mat-label>
+      <input matInput formControlName="name" placeholder="Enter product name" />
+      @if (productForm.get('name')?.hasError('required') && productForm.get('name')?.touched) {
+        <mat-error>Name is required</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="3" placeholder="Enter description"></textarea>
+      @if (productForm.get('description')?.hasError('required') && productForm.get('description')?.touched) {
+        <mat-error>Description is required</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="form-row">
+      <mat-form-field appearance="outline">
+        <mat-label>SKU</mat-label>
+        <input matInput formControlName="sku" placeholder="e.g. PRD-001" />
+        @if (productForm.get('sku')?.hasError('required') && productForm.get('sku')?.touched) {
+          <mat-error>SKU is required</mat-error>
+        }
+        @if (productForm.get('sku')?.hasError('pattern') && productForm.get('sku')?.touched) {
+          <mat-error>SKU must be alphanumeric with dashes</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Price</mat-label>
+        <input matInput formControlName="price" type="number" step="0.01" placeholder="0.00" />
+        @if (productForm.get('price')?.hasError('min') && productForm.get('price')?.touched) {
+          <mat-error>Price must be greater than 0</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Quantity</mat-label>
+        <input matInput formControlName="quantity" type="number" placeholder="0" />
+        @if (productForm.get('quantity')?.hasError('min') && productForm.get('quantity')?.touched) {
+          <mat-error>Quantity cannot be negative</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="form-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (cat of categories(); track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+        @if (productForm.get('categoryId')?.hasError('required') && productForm.get('categoryId')?.touched) {
+          <mat-error>Category is required</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Supplier</mat-label>
+        <mat-select formControlName="supplierId">
+          @for (sup of suppliers(); track sup.id) {
+            <mat-option [value]="sup.id">{{ sup.name }}</mat-option>
+          }
+        </mat-select>
+        @if (productForm.get('supplierId')?.hasError('required') && productForm.get('supplierId')?.touched) {
+          <mat-error>Supplier is required</mat-error>
+        }
+      </mat-form-field>
+    </div>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="onCancel()">Cancel</button>
+  <button mat-raised-button color="primary" (click)="onSubmit()" [disabled]="loading()">
+    @if (loading()) {
+      <mat-spinner diameter="20"></mat-spinner>
+    } @else {
+      {{ isEditMode() ? 'Update' : 'Create' }}
+    }
+  </button>
+</mat-dialog-actions>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<server description="Inventory Service">
+
+    <featureManager>
+        <feature>jaxrs-3.1</feature>
+        <feature>cdi-4.0</feature>
+        <feature>jsonb-3.0</feature>
+        <feature>jsonp-2.1</feature>
+        <feature>mpOpenAPI-3.1</feature>
+        <feature>mpConfig-3.1</feature>
+        <feature>mpJwt-2.1</feature>
+        <feature>jpa-3.1</feature>
+        <feature>beanValidation-3.0</feature>
+        <feature>mpHealth-4.0</feature>
+        <feature>mpMetrics-5.1</feature>
+        <feature>mpReactiveMessaging-3.0</feature>
+    </featureManager>
+
+    <httpEndpoint id="defaultHttpEndpoint"
+                  httpPort="${default.http.port}"
+                  httpsPort="${default.https.port}"
+                  host="*" />
+
+    <!-- H2 JDBC Driver Library -->
+    <library id="h2Lib">
+        <fileset dir="${server.config.dir}/lib" includes="h2*.jar"/>
+    </library>
+
+    <!-- DataSource for H2 (dev) -->
+    <dataSource id="inventoryDS" jndiName="jdbc/inventoryDS" type="javax.sql.DataSource">
+        <jdbcDriver libraryRef="h2Lib"/>
+        <properties.h2.embedded databaseName="inventoryDB"
+                                createDatabase="create"/>
+    </dataSource>
+
+    <!-- CORS Filter -->
+    <cors domain="/"
+          allowedOrigins="http://localhost:4200"
+          allowedMethods="GET, POST, PUT, DELETE, OPTIONS, PATCH"
+          allowedHeaders="Origin, Content-Type, Accept, Authorization, X-Requested-With"
+          exposeHeaders="Content-Type, Authorization"
+          allowCredentials="true"
+          maxAge="3600" />
+
+    <!-- JWT Configuration -->
+    <mpJwt id="inventoryJwt"
+           issuer="https://inventory.enterprise.com"
+           audiences="inventory-service"
+           jwksUri=""
+           userNameAttribute="upn"
+           groupNameAttribute="groups" />
+
+    <!-- Application -->
+    <webApplication id="inventory-service"
+                    location="inventory-service.war"
+                    contextRoot="${app.context.root}">
+        <classloader apiTypeVisibility="+third-party"/>
+    </webApplication>
+
+    <!-- Logging -->
+    <logging consoleLogLevel="INFO"
+             consoleFormat="simple"
+             traceSpecification="*=info"/>
+
+</server>

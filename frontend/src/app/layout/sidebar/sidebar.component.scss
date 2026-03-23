@@ -1,0 +1,32 @@
+.sidebar-container {
+  height: 100%;
+  background: #fafafa;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  height: 64px;
+  box-sizing: border-box;
+
+  .logo-icon {
+    color: #3f51b5;
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .logo-text {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #333;
+  }
+}
+
+.active-link {
+  background-color: rgba(63, 81, 181, 0.1) !important;
+  color: #3f51b5 !important;
+  border-left: 3px solid #3f51b5;
+}

@@ -1,0 +1,150 @@
+# =============================================================
+# Global Configuration
+# =============================================================
+global:
+  namespace: enterprise-saas
+  imageRegistry: ""
+
+# =============================================================
+# Backend Configuration
+# =============================================================
+backend:
+  image:
+    repository: enterprise-saas/backend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  service:
+    port: 9080
+    type: ClusterIP
+
+# =============================================================
+# Frontend Configuration
+# =============================================================
+frontend:
+  image:
+    repository: enterprise-saas/frontend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  service:
+    port: 80
+    type: ClusterIP
+
+# =============================================================
+# PostgreSQL Configuration
+# =============================================================
+postgres:
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  storage:
+    size: 10Gi
+    storageClass: ""
+  credentials:
+    database: inventory_db
+    username: inventory_user
+    password: inventory_secret
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# =============================================================
+# Kafka Configuration
+# =============================================================
+kafka:
+  enabled: true
+  image:
+    repository: confluentinc/cp-kafka
+    tag: "7.5.3"
+    pullPolicy: IfNotPresent
+  replicas: 3
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  storage:
+    size: 10Gi
+    storageClass: ""
+  autoCreateTopics: "true"
+  logRetentionHours: 168
+  defaultPartitions: 3
+  topics:
+    - name: inventory-events
+      partitions: 3
+      replicationFactor: 3
+    - name: order-events
+      partitions: 3
+      replicationFactor: 3
+    - name: audit-log
+      partitions: 3
+      replicationFactor: 3
+    - name: notifications
+      partitions: 3
+      replicationFactor: 3
+  zookeeper:
+    image:
+      repository: confluentinc/cp-zookeeper
+      tag: "7.5.3"
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+# =============================================================
+# Ingress Configuration
+# =============================================================
+ingress:
+  enabled: true
+  className: nginx
+  host: inventory.example.com
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  tls:
+    enabled: true
+    secretName: enterprise-saas-tls
+
+# =============================================================
+# JWT Configuration
+# =============================================================
+jwt:
+  secret: enterprise-saas-jwt-secret-change-in-production
+  issuer: enterprise-saas
+  expiry: "3600"
+
+# =============================================================
+# Autoscaling Configuration
+# =============================================================
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 75

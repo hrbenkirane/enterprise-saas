@@ -1,0 +1,44 @@
+.reports-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.reports-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+
+  h2 {
+    margin: 0;
+    font-weight: 500;
+  }
+
+  .export-buttons {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.chart-card {
+  &.full-width {
+    grid-column: 1 / -1;
+  }
+
+  mat-card-content {
+    padding: 16px;
+  }
+}
+
+.loading-overlay {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px;
+}

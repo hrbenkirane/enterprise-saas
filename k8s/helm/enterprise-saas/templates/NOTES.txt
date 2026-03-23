@@ -1,0 +1,64 @@
+========================================================================
+  Enterprise Inventory Management SaaS
+========================================================================
+
+Congratulations! Your application has been deployed.
+
+Release Name: {{ .Release.Name }}
+Namespace:    {{ .Values.global.namespace }}
+App Version:  {{ .Chart.AppVersion }}
+
+------------------------------------------------------------------------
+  Access Instructions
+------------------------------------------------------------------------
+
+{{- if .Values.ingress.enabled }}
+
+Your application is available at:
+
+  {{- if .Values.ingress.tls.enabled }}
+  https://{{ .Values.ingress.host }}
+  {{- else }}
+  http://{{ .Values.ingress.host }}
+  {{- end }}
+
+  Frontend:  https://{{ .Values.ingress.host }}/
+  API:       https://{{ .Values.ingress.host }}/api/
+  OpenAPI:   https://{{ .Values.ingress.host }}/openapi/ui/
+
+Make sure your DNS is configured to point {{ .Values.ingress.host }}
+to your cluster's ingress controller IP address.
+
+{{- else }}
+
+Ingress is disabled. To access the application, use port-forwarding:
+
+  # Frontend
+  kubectl port-forward svc/{{ include "enterprise-saas.fullname" . }}-frontend 8080:{{ .Values.frontend.service.port }} -n {{ .Values.global.namespace }}
+
+  # Backend API
+  kubectl port-forward svc/{{ include "enterprise-saas.fullname" . }}-backend 9080:{{ .Values.backend.service.port }} -n {{ .Values.global.namespace }}
+
+Then access:
+  Frontend:  http://localhost:8080
+  API:       http://localhost:9080/api/
+
+{{- end }}
+
+------------------------------------------------------------------------
+  Useful Commands
+------------------------------------------------------------------------
+
+  # Check pod status
+  kubectl get pods -n {{ .Values.global.namespace }}
+
+  # View backend logs
+  kubectl logs -f deployment/{{ include "enterprise-saas.fullname" . }}-backend -n {{ .Values.global.namespace }}
+
+  # View frontend logs
+  kubectl logs -f deployment/{{ include "enterprise-saas.fullname" . }}-frontend -n {{ .Values.global.namespace }}
+
+  # View postgres logs
+  kubectl logs -f statefulset/{{ include "enterprise-saas.fullname" . }}-postgres -n {{ .Values.global.namespace }}
+
+========================================================================

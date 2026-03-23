@@ -1,0 +1,24 @@
+{{/*
+Note: The PVC is managed via volumeClaimTemplates in the StatefulSet.
+This standalone PVC is provided for environments that do not support
+StatefulSet volume claim templates or for manual provisioning.
+*/}}
+{{- if not (lookup "apps/v1" "StatefulSet" .Values.global.namespace (printf "%s-postgres" (include "enterprise-saas.fullname" .))) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "enterprise-saas.fullname" . }}-postgres-data
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "enterprise-saas.labels" . | nindent 4 }}
+    {{- include "enterprise-saas.postgres.selectorLabels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.postgres.storage.storageClass }}
+  storageClassName: {{ .Values.postgres.storage.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.postgres.storage.size }}
+{{- end }}

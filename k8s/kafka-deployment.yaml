@@ -1,0 +1,285 @@
+# =============================================================
+# Kafka + Zookeeper Kubernetes Deployment
+# =============================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: enterprise-saas
+---
+# =============================================================
+# Kafka Topics ConfigMap
+# =============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-topics-config
+  namespace: enterprise-saas
+data:
+  create-topics.sh: |
+    #!/bin/bash
+    set -e
+    echo "Waiting for Kafka to be ready..."
+    until kafka-broker-api-versions --bootstrap-server kafka-0.kafka-headless:9092 2>/dev/null; do
+      echo "Kafka not ready yet, waiting..."
+      sleep 5
+    done
+    echo "Creating Kafka topics..."
+    kafka-topics --bootstrap-server kafka-0.kafka-headless:9092 --create --if-not-exists --topic inventory-events --partitions 3 --replication-factor 1
+    kafka-topics --bootstrap-server kafka-0.kafka-headless:9092 --create --if-not-exists --topic order-events --partitions 3 --replication-factor 1
+    kafka-topics --bootstrap-server kafka-0.kafka-headless:9092 --create --if-not-exists --topic audit-log --partitions 3 --replication-factor 1
+    kafka-topics --bootstrap-server kafka-0.kafka-headless:9092 --create --if-not-exists --topic notifications --partitions 3 --replication-factor 1
+    echo "Topics created successfully."
+    kafka-topics --bootstrap-server kafka-0.kafka-headless:9092 --list
+---
+# =============================================================
+# Zookeeper Deployment
+# =============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zookeeper
+  namespace: enterprise-saas
+  labels:
+    app: zookeeper
+    component: kafka-infrastructure
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zookeeper
+  template:
+    metadata:
+      labels:
+        app: zookeeper
+        component: kafka-infrastructure
+    spec:
+      containers:
+        - name: zookeeper
+          image: confluentinc/cp-zookeeper:7.5.3
+          ports:
+            - containerPort: 2181
+              name: client
+            - containerPort: 2888
+              name: follower
+            - containerPort: 3888
+              name: election
+          env:
+            - name: ZOOKEEPER_CLIENT_PORT
+              value: "2181"
+            - name: ZOOKEEPER_TICK_TIME
+              value: "2000"
+            - name: ZOOKEEPER_SYNC_LIMIT
+              value: "2"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo ruok | nc localhost 2181 | grep imok"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo ruok | nc localhost 2181 | grep imok"
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: zookeeper-data
+              mountPath: /var/lib/zookeeper/data
+            - name: zookeeper-log
+              mountPath: /var/lib/zookeeper/log
+      volumes:
+        - name: zookeeper-data
+          emptyDir: {}
+        - name: zookeeper-log
+          emptyDir: {}
+---
+# =============================================================
+# Zookeeper Service
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: zookeeper
+  namespace: enterprise-saas
+  labels:
+    app: zookeeper
+spec:
+  ports:
+    - port: 2181
+      name: client
+      targetPort: 2181
+  selector:
+    app: zookeeper
+  type: ClusterIP
+---
+# =============================================================
+# Kafka Headless Service (for StatefulSet)
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-headless
+  namespace: enterprise-saas
+  labels:
+    app: kafka
+spec:
+  ports:
+    - port: 9092
+      name: broker
+      targetPort: 9092
+  clusterIP: None
+  selector:
+    app: kafka
+---
+# =============================================================
+# Kafka Client Service
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: enterprise-saas
+  labels:
+    app: kafka
+spec:
+  ports:
+    - port: 9092
+      name: broker
+      targetPort: 9092
+  selector:
+    app: kafka
+  type: ClusterIP
+---
+# =============================================================
+# Kafka StatefulSet
+# =============================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: enterprise-saas
+  labels:
+    app: kafka
+    component: kafka-infrastructure
+spec:
+  serviceName: kafka-headless
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+        component: kafka-infrastructure
+    spec:
+      containers:
+        - name: kafka
+          image: confluentinc/cp-kafka:7.5.3
+          ports:
+            - containerPort: 9092
+              name: broker
+          env:
+            - name: KAFKA_BROKER_ID
+              value: "1"
+            - name: KAFKA_ZOOKEEPER_CONNECT
+              value: "zookeeper:2181"
+            - name: KAFKA_LISTENERS
+              value: "PLAINTEXT://0.0.0.0:9092"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://kafka-0.kafka-headless:9092"
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "PLAINTEXT:PLAINTEXT"
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: "PLAINTEXT"
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "true"
+            - name: KAFKA_LOG_RETENTION_HOURS
+              value: "168"
+            - name: KAFKA_LOG_SEGMENT_BYTES
+              value: "1073741824"
+            - name: KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS
+              value: "300000"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "kafka-broker-api-versions --bootstrap-server localhost:9092"
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "kafka-broker-api-versions --bootstrap-server localhost:9092"
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: kafka-data
+              mountPath: /var/lib/kafka/data
+  volumeClaimTemplates:
+    - metadata:
+        name: kafka-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+---
+# =============================================================
+# Kafka Topic Init Job
+# =============================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-init
+  namespace: enterprise-saas
+  labels:
+    app: kafka-init
+spec:
+  backoffLimit: 5
+  template:
+    metadata:
+      labels:
+        app: kafka-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-init
+          image: confluentinc/cp-kafka:7.5.3
+          command: ["/bin/bash", "/scripts/create-topics.sh"]
+          volumeMounts:
+            - name: topic-scripts
+              mountPath: /scripts
+      volumes:
+        - name: topic-scripts
+          configMap:
+            name: kafka-topics-config
+            defaultMode: 0755

@@ -1,0 +1,53 @@
+<h2 mat-dialog-title>{{ isEditMode() ? 'Edit Supplier' : 'Create Supplier' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="supplierForm" class="supplier-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Supplier Name</mat-label>
+      <input matInput formControlName="name" placeholder="Enter supplier name" />
+      @if (supplierForm.get('name')?.hasError('required') && supplierForm.get('name')?.touched) {
+        <mat-error>Name is required</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="form-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput formControlName="contactEmail" type="email" placeholder="contact@example.com" />
+        @if (supplierForm.get('contactEmail')?.hasError('required') && supplierForm.get('contactEmail')?.touched) {
+          <mat-error>Email is required</mat-error>
+        }
+        @if (supplierForm.get('contactEmail')?.hasError('email') && supplierForm.get('contactEmail')?.touched) {
+          <mat-error>Invalid email format</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Phone</mat-label>
+        <input matInput formControlName="contactPhone" placeholder="+1 555-0123" />
+        @if (supplierForm.get('contactPhone')?.hasError('required') && supplierForm.get('contactPhone')?.touched) {
+          <mat-error>Phone is required</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Address</mat-label>
+      <textarea matInput formControlName="address" rows="2" placeholder="Enter address"></textarea>
+      @if (supplierForm.get('address')?.hasError('required') && supplierForm.get('address')?.touched) {
+        <mat-error>Address is required</mat-error>
+      }
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="onCancel()">Cancel</button>
+  <button mat-raised-button color="primary" (click)="onSubmit()" [disabled]="loading()">
+    @if (loading()) {
+      <mat-spinner diameter="20"></mat-spinner>
+    } @else {
+      {{ isEditMode() ? 'Update' : 'Create' }}
+    }
+  </button>
+</mat-dialog-actions>

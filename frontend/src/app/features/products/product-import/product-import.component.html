@@ -1,0 +1,57 @@
+<h2 mat-dialog-title>Import Products from CSV</h2>
+
+<mat-dialog-content>
+  <div class="import-container">
+    <div class="file-upload-area">
+      <input type="file" accept=".csv" (change)="onFileSelected($event)" id="csvInput" hidden />
+      <label for="csvInput" class="upload-label">
+        <mat-icon>cloud_upload</mat-icon>
+        <span>{{ fileName() || 'Click to select a CSV file' }}</span>
+      </label>
+      <p class="hint">
+        CSV format: name, description, sku, price, quantity, categoryId, supplierId
+      </p>
+    </div>
+
+    @if (parseError()) {
+      <p class="error-text">{{ parseError() }}</p>
+    }
+
+    @if (parsedProducts().length > 0) {
+      <p class="preview-text">Preview: {{ parsedProducts().length }} products found</p>
+      <div class="table-container">
+        <table mat-table [dataSource]="parsedProducts()" class="full-width">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Name</th>
+            <td mat-cell *matCellDef="let p">{{ p.name }}</td>
+          </ng-container>
+          <ng-container matColumnDef="sku">
+            <th mat-header-cell *matHeaderCellDef>SKU</th>
+            <td mat-cell *matCellDef="let p">{{ p.sku }}</td>
+          </ng-container>
+          <ng-container matColumnDef="price">
+            <th mat-header-cell *matHeaderCellDef>Price</th>
+            <td mat-cell *matCellDef="let p">{{ p.price | currency }}</td>
+          </ng-container>
+          <ng-container matColumnDef="quantity">
+            <th mat-header-cell *matHeaderCellDef>Qty</th>
+            <td mat-cell *matCellDef="let p">{{ p.quantity }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+    }
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="onCancel()">Cancel</button>
+  <button mat-raised-button color="primary" (click)="onImport()" [disabled]="loading() || parsedProducts().length === 0">
+    @if (loading()) {
+      <mat-spinner diameter="20"></mat-spinner>
+    } @else {
+      Import {{ parsedProducts().length }} Products
+    }
+  </button>
+</mat-dialog-actions>

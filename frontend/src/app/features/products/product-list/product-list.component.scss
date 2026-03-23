@@ -1,0 +1,59 @@
+.product-list-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+mat-card-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-bar {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+
+  .search-field {
+    flex: 1;
+    max-width: 400px;
+  }
+}
+
+.table-container {
+  overflow-x: auto;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.low-stock {
+  color: #f44336;
+  font-weight: 600;
+}
+
+.loading-overlay {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+.no-data {
+  text-align: center;
+  color: #999;
+  padding: 24px;
+}

@@ -1,0 +1,64 @@
+apiVersion: skaffold/v4beta6
+kind: Config
+metadata:
+  name: enterprise-saas
+
+build:
+  artifacts:
+    - image: enterprise-saas/backend
+      context: backend
+      docker:
+        dockerfile: Dockerfile
+    - image: enterprise-saas/frontend
+      context: frontend
+      docker:
+        dockerfile: Dockerfile
+  local:
+    push: false
+
+deploy:
+  helm:
+    releases:
+      - name: enterprise-saas
+        chartPath: k8s/helm/enterprise-saas
+        namespace: enterprise-saas
+        createNamespace: true
+        setValues:
+          global.namespace: enterprise-saas
+          backend.image.repository: enterprise-saas/backend
+          frontend.image.repository: enterprise-saas/frontend
+
+profiles:
+  - name: dev
+    activation:
+      - command: dev
+    build:
+      local:
+        push: false
+    deploy:
+      helm:
+        releases:
+          - name: enterprise-saas
+            chartPath: k8s/helm/enterprise-saas
+            namespace: enterprise-saas-dev
+            createNamespace: true
+            setValues:
+              global.namespace: enterprise-saas-dev
+              backend.replicas: "1"
+              frontend.replicas: "1"
+              ingress.enabled: "false"
+
+  - name: production
+    build:
+      local:
+        push: true
+    deploy:
+      helm:
+        releases:
+          - name: enterprise-saas
+            chartPath: k8s/helm/enterprise-saas
+            namespace: enterprise-saas
+            createNamespace: true
+            setValues:
+              global.namespace: enterprise-saas
+              autoscaling.enabled: "true"

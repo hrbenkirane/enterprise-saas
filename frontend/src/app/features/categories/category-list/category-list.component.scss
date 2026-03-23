@@ -1,0 +1,30 @@
+.category-list-container {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+mat-card-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.loading-overlay {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+.no-data {
+  text-align: center;
+  color: #999;
+  padding: 24px;
+}

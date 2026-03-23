@@ -1,0 +1,62 @@
+<div class="category-list-container">
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Categories</mat-card-title>
+      <span class="spacer"></span>
+      @if (!isViewer()) {
+        <button mat-raised-button color="primary" (click)="openCreateDialog()">
+          <mat-icon>add</mat-icon>
+          Add Category
+        </button>
+      }
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (loading()) {
+        <div class="loading-overlay">
+          <mat-spinner diameter="40"></mat-spinner>
+        </div>
+      } @else {
+        <table mat-table [dataSource]="categories()" class="full-width">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Name</th>
+            <td mat-cell *matCellDef="let cat">{{ cat.name }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="description">
+            <th mat-header-cell *matHeaderCellDef>Description</th>
+            <td mat-cell *matCellDef="let cat">{{ cat.description }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="productCount">
+            <th mat-header-cell *matHeaderCellDef>Products</th>
+            <td mat-cell *matCellDef="let cat">{{ cat.productCount ?? '-' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Actions</th>
+            <td mat-cell *matCellDef="let cat">
+              @if (!isViewer()) {
+                <button mat-icon-button color="primary" matTooltip="Edit" (click)="openEditDialog(cat)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                @if (isAdmin()) {
+                  <button mat-icon-button color="warn" matTooltip="Delete" (click)="deleteCategory(cat)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                }
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+
+        @if (categories().length === 0) {
+          <p class="no-data">No categories found.</p>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

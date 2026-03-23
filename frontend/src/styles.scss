@@ -1,19 +1,22 @@
 @use '@angular/material' as mat;
 
-// Define the custom theme
-$primary-palette: mat.$indigo-palette;
-$accent-palette: mat.$pink-palette;
-$warn-palette: mat.$red-palette;
+$theme: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: mat.$azure-palette,
+    tertiary: mat.$rose-palette,
+  ),
+  typography: (
+    brand-family: Roboto,
+    plain-family: Roboto,
+  ),
+  density: (
+    scale: 0,
+  ),
+));
 
 html {
-  @include mat.theme((
-    color: (
-      primary: $primary-palette,
-      tertiary: $accent-palette,
-    ),
-    typography: Roboto,
-    density: 0,
-  ));
+  @include mat.all-component-themes($theme);
 }
 
 // Global Styles
